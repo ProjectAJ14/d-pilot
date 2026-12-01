@@ -4233,6 +4233,7 @@ function ConnectionsTab() {
       {editing && (
         <ConnectionModal
           connection={editing === "new" ? null : editing}
+          copyFrom={conns ?? []}
           onClose={() => setEditing(null)}
           onSaved={() => {
             setEditing(null);
@@ -4638,10 +4639,12 @@ const REENTER_PASSWORD =
 
 function ConnectionModal({
   connection,
+  copyFrom,
   onClose,
   onSaved,
 }: {
   connection: ConnectionAdminView | null;
+  copyFrom: ConnectionAdminView[];
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -4671,6 +4674,28 @@ function ConnectionModal({
     ok: boolean;
     error?: string;
   } | null>(null);
+
+  // Prefill a new connection from an existing one. Secrets are never copied
+  // (the client never has them), and the ID must be a fresh one.
+  const copyConnection = (src: ConnectionAdminView) => {
+    setF({
+      id: "",
+      name: `${src.name} (copy)`,
+      env: src.env,
+      type: src.type,
+      host: src.host ?? "",
+      port: src.port ? String(src.port) : "",
+      database: src.database ?? "",
+      username: src.username ?? "",
+      password: "",
+      schema: src.schema ?? "",
+      uri: "",
+    });
+    setSchemas(src.schemas ?? []);
+    setErrors({});
+    setFormError(null);
+    setTestResult(null);
+  };
 
   const field = (key: keyof typeof f) => ({
     value: f[key],
@@ -4835,6 +4860,24 @@ function ConnectionModal({
         }}
       >
         <Stack gap="sm">
+          {isNew && copyFrom.length > 0 && (
+            <Select
+              label="Copy from"
+              inputWrapperOrder={BELOW}
+              description="Password and URI are not copied — enter them again."
+              placeholder="Start from an existing connection"
+              searchable
+              allowDeselect={false}
+              data={copyFrom.map((c) => ({
+                value: c.id,
+                label: `${c.name} (${c.env})`,
+              }))}
+              value={null}
+              onChange={(id) =>
+                copyConnection(copyFrom.find((c) => c.id === id)!)
+              }
+            />
+          )}
           <SimpleGrid cols={2} spacing="sm">
             <TextInput
               label="ID"
