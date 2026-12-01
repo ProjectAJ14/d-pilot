@@ -5,6 +5,13 @@ below v1.0.0's successors are generated automatically by semantic-release from
 [Conventional Commits](https://www.conventionalcommits.org/); do not edit them
 by hand.
 
+# [2.10.0](https://github.com/ProjectAJ14/d-pilot/compare/v2.9.0...v2.10.0) (2026-12-01)
+
+
+### Features
+
+* **settings:** copy an existing connection when adding one ([c58ff79](https://github.com/ProjectAJ14/d-pilot/commit/c58ff794252a16d45425c4fb604012a3368e2178))
+
 # [2.9.0](https://github.com/ProjectAJ14/d-pilot/compare/v2.8.0...v2.9.0) (2026-11-06)
 
 
