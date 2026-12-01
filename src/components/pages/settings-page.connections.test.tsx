@@ -272,6 +272,95 @@ describe("Connection modal", () => {
     expect(mockApi.getAdminConnections).toHaveBeenCalledTimes(2);
   });
 
+  it("copies a connection into a new one, never its secrets", async () => {
+    await openConnections();
+    const u = user();
+    await u.click(btn("Add connection"));
+    const d = await dialog();
+    await u.type(label(d, "Password"), "typed");
+    await u.click(label(d, "Copy from"));
+    await u.click(
+      (
+        await screen.findAllByRole("option", {
+          name: "Orders QA (QA)",
+          hidden: true,
+        })
+      )[0],
+    );
+    expect(label(d, "ID").value).toBe("");
+    expect(label(d, "Name").value).toBe("Orders QA (copy)");
+    expect(label(d, "Environment").value).toBe("QA");
+    expect(label(d, "Type").value).toBe("postgres");
+    expect(label(d, "Host").value).toBe("db.local");
+    expect(label(d, "Port").value).toBe("5432");
+    expect(label(d, "Database").value).toBe("orders");
+    expect(label(d, "Username").value).toBe("dpilot");
+    expect(label(d, "Password").value).toBe("");
+    expect(label(d, "Connection URI").value).toBe("");
+    expect(label(d, "Default schema").value).toBe("public");
+    expect(d.getByText("public")).toBeTruthy();
+
+    await u.type(label(d, "ID"), "orders-copy");
+    mockApi.createConnection.mockResolvedValueOnce({});
+    await u.click(d.getByRole("button", { name: "Add connection" }));
+    await waitFor(() =>
+      expect(mockApi.createConnection).toHaveBeenCalledWith({
+        id: "orders-copy",
+        name: "Orders QA (copy)",
+        env: "QA",
+        type: "postgres",
+        host: "db.local",
+        port: 5432,
+        database: "orders",
+        username: "dpilot",
+        password: undefined,
+        schema: "public",
+        schemas: ["public"],
+        uri: undefined,
+      }),
+    );
+  });
+
+  it("copies a connection with no optional fields", async () => {
+    await openConnections([blank]);
+    const u = user();
+    await u.click(btn("Add connection"));
+    const d = await dialog();
+    await u.click(label(d, "Copy from"));
+    await u.click(
+      (
+        await screen.findAllByRole("option", {
+          name: "Blank (DEV)",
+          hidden: true,
+        })
+      )[0],
+    );
+    expect(label(d, "Name").value).toBe("Blank (copy)");
+    expect(label(d, "Host").value).toBe("");
+    expect(label(d, "Port").value).toBe("");
+    expect(label(d, "Default schema").value).toBe("");
+  });
+
+  it("offers no copy picker with no connections", async () => {
+    await openConnections([]);
+    await user().click(btn("Add connection"));
+    expect((await dialog()).queryByLabelText(/^Copy from/)).toBeNull();
+  });
+
+  it("offers no copy picker when the list failed to load", async () => {
+    mockApi.getAdminConnections.mockRejectedValueOnce(new Error("conns down"));
+    renderSettings("connections");
+    await screen.findByText("conns down");
+    await user().click(btn("Add connection"));
+    expect((await dialog()).queryByLabelText(/^Copy from/)).toBeNull();
+  });
+
+  it("offers no copy picker when editing", async () => {
+    await openConnections();
+    await user().click(btn("Edit Orders QA"));
+    expect((await dialog()).queryByLabelText(/^Copy from/)).toBeNull();
+  });
+
   it("puts server errors on the right field, else on the form", async () => {
     await openConnections([]);
     const u = user();
