@@ -4,6 +4,7 @@ import editorWorker from "monaco-editor/esm/vs/editor/editor.worker?worker";
 import tsWorker from "monaco-editor/esm/vs/language/typescript/ts.worker?worker";
 import jsonWorker from "monaco-editor/esm/vs/language/json/json.worker?worker";
 import { readGround, bare, withAlpha, type Ground } from "./theme-tokens";
+import { baseSqlEditorOptions } from "./monaco-editor-options";
 
 /**
  * Point @monaco-editor/react at the *bundled* Monaco instead of its default
@@ -143,3 +144,31 @@ self.MonacoEnvironment = {
 };
 
 loader.config({ monaco });
+
+/**
+ * Re-measure the editor font once the self-hosted webfont is actually in.
+ *
+ * Monaco measures character widths once, the first time an editor mounts, and
+ * places the cursor and selections from those numbers. `--font-mono`'s face is
+ * served with `font-display: swap` (styles/fonts.css), so on a deployment where
+ * the woff2 takes a moment Monaco measures the fallback (Consolas on Windows),
+ * the glyphs then swap to the wider JetBrains Mono, and the cursor drifts left
+ * of the text — further the longer the line, and on every reload, because the
+ * browser only fetches a face once something asks for it. Locally the file
+ * arrives before the editor mounts, so it never reproduces there.
+ *
+ * `fonts.load()` asks for the face up front instead of waiting for text to use
+ * it, and `loadingdone` catches any face that lands later. Either way the stale
+ * measurements are dropped. A failed load re-measures too: it is harmless, and
+ * the fallback is then what is on screen.
+ */
+if (document.fonts) {
+  const remeasure = () => monaco.editor.remeasureFonts();
+  const mono = getComputedStyle(document.documentElement)
+    .getPropertyValue("--font-mono")
+    .trim();
+  document.fonts.addEventListener("loadingdone", remeasure);
+  void document.fonts
+    .load(`${baseSqlEditorOptions.fontSize}px ${mono || "monospace"}`)
+    .then(remeasure, remeasure);
+}
