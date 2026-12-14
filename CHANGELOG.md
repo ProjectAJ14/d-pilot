@@ -5,6 +5,13 @@ below v1.0.0's successors are generated automatically by semantic-release from
 [Conventional Commits](https://www.conventionalcommits.org/); do not edit them
 by hand.
 
+## [2.10.1](https://github.com/ProjectAJ14/d-pilot/compare/v2.10.0...v2.10.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **editor:** re-measure Monaco font after the webfont loads ([18de568](https://github.com/ProjectAJ14/d-pilot/commit/18de568c59c93771282d4a421b13bd3eb65728cb))
+
 # [2.10.0](https://github.com/ProjectAJ14/d-pilot/compare/v2.9.0...v2.10.0) (2026-12-01)
 
 
