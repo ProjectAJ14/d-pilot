@@ -4,8 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const defineTheme = vi.fn();
 const loaderConfig = vi.fn();
 const readGround = vi.fn();
+const remeasureFonts = vi.fn();
 
-vi.mock("monaco-editor", () => ({ editor: { defineTheme } }));
+vi.mock("monaco-editor", () => ({ editor: { defineTheme, remeasureFonts } }));
 vi.mock("@monaco-editor/react", () => ({
   loader: { config: (...a: unknown[]) => loaderConfig(...a) },
 }));
@@ -39,6 +40,7 @@ beforeEach(() => {
   defineTheme.mockReset();
   loaderConfig.mockReset();
   readGround.mockReset();
+  remeasureFonts.mockReset();
 });
 
 afterEach(() => vi.restoreAllMocks());
@@ -63,7 +65,9 @@ describe("monaco-setup", () => {
       fontStyle: "bold",
     });
     expect(loaderConfig).toHaveBeenCalledWith({
-      monaco: expect.objectContaining({ editor: { defineTheme } }),
+      monaco: expect.objectContaining({
+        editor: { defineTheme, remeasureFonts },
+      }),
     });
   });
 
@@ -94,5 +98,74 @@ describe("monaco-setup", () => {
     });
     expect(warn).toHaveBeenCalledTimes(2);
     expect(warn.mock.calls[0][0]).toContain("--info");
+  });
+
+  describe("font re-measure", () => {
+    const original = Object.getOwnPropertyDescriptor(document, "fonts");
+
+    // jsdom has no FontFaceSet, so each test installs the one it needs.
+    const installFonts = (load: () => Promise<unknown>) => {
+      const fonts = { addEventListener: vi.fn(), load: vi.fn(load) };
+      Object.defineProperty(document, "fonts", {
+        configurable: true,
+        value: fonts,
+      });
+      return fonts;
+    };
+
+    afterEach(() => {
+      if (original) Object.defineProperty(document, "fonts", original);
+      else delete (document as { fonts?: unknown }).fonts;
+      document.documentElement.style.removeProperty("--font-mono");
+    });
+
+    it("loads the mono face at the editor size, then re-measures", async () => {
+      readGround.mockImplementation(palette);
+      document.documentElement.style.setProperty(
+        "--font-mono",
+        '"JetBrains Mono", monospace',
+      );
+      const fonts = installFonts(() => Promise.resolve([]));
+      await import("./monaco-setup");
+
+      expect(fonts.load).toHaveBeenCalledWith(
+        '13px "JetBrains Mono", monospace',
+      );
+      await vi.waitFor(() => expect(remeasureFonts).toHaveBeenCalledTimes(1));
+    });
+
+    it("re-measures when a face finishes loading later", async () => {
+      readGround.mockImplementation(palette);
+      const fonts = installFonts(() => new Promise(() => {}));
+      await import("./monaco-setup");
+
+      expect(fonts.load).toHaveBeenCalledWith("13px monospace");
+      expect(fonts.addEventListener).toHaveBeenCalledWith(
+        "loadingdone",
+        expect.any(Function),
+      );
+      expect(remeasureFonts).not.toHaveBeenCalled();
+      fonts.addEventListener.mock.calls[0][1]();
+      expect(remeasureFonts).toHaveBeenCalledTimes(1);
+    });
+
+    it("still re-measures when the face fails to load", async () => {
+      readGround.mockImplementation(palette);
+      installFonts(() => Promise.reject(new Error("404")));
+      await import("./monaco-setup");
+
+      await vi.waitFor(() => expect(remeasureFonts).toHaveBeenCalledTimes(1));
+    });
+
+    it("does nothing in a browser without the Font Loading API", async () => {
+      readGround.mockImplementation(palette);
+      Object.defineProperty(document, "fonts", {
+        configurable: true,
+        value: undefined,
+      });
+      await import("./monaco-setup");
+
+      expect(remeasureFonts).not.toHaveBeenCalled();
+    });
   });
 });
